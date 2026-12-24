@@ -1,0 +1,9 @@
+/build/
+/cmake-build-*/
+/.idea/
+.vscode/
+*.core
+*.swp
+*~
+/kate/
+/ktexteditor/
