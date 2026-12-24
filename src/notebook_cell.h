@@ -2,6 +2,9 @@
 
 #include <QString>
 #include <QStringList>
+#include <QList>
+#include <QJsonObject>
+#include <QJsonValue>
 
 enum class CellType {
     Code,
@@ -9,8 +12,42 @@ enum class CellType {
     Raw
 };
 
+enum class OutputType {
+    Stream,
+    DisplayData,
+    ExecuteResult,
+    Error,
+    Unknown
+};
+
+struct NotebookOutput {
+    OutputType type = OutputType::Unknown;
+
+    // Stream output
+    QString name;
+    QString text;
+
+    // MIME data: text/plain, text/html, image/png, etc.
+    QJsonObject data;
+    QJsonObject metadata;
+
+    // Error output
+    QString ename;
+    QString evalue;
+    QStringList traceback;
+
+    // Execution result
+    QJsonValue executionCount;
+};
+
 struct NotebookCell {
-    CellType type;
+    CellType type = CellType::Raw;
+
     QString source;
-    QStringList outputs;
+
+    QList<NotebookOutput> outputs;
+
+    QJsonValue executionCount;
+
+    QJsonObject metadata;
 };

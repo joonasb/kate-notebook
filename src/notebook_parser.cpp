@@ -6,6 +6,25 @@
 #include <QJsonArray>
 #include <QJsonValue>
 
+static QString readSource(const QJsonValue &source)
+{
+    if (source.isString()) {
+        return source.toString();
+    }
+
+    QString result;
+
+    if (source.isArray()) {
+        for (const QJsonValue &line : source.toArray()) {
+            if (line.isString()) {
+                result += line.toString();
+            }
+        }
+    }
+
+    return result;
+}
+
 bool NotebookParser::load(const QString &filePath)
 {
     QFile file(filePath);
@@ -31,13 +50,13 @@ bool NotebookParser::load(const QString &filePath)
         return false;
         }
 
-        m_cells.clear();
+        QList<NotebookCell> parsedCells;
 
     QJsonArray cells = root.value("cells").toArray();
 
     for (const QJsonValue &value : cells) {
         if (!value.isObject()) {
-            continue;
+            return false;
         }
 
         QJsonObject object = value.toObject();
@@ -53,23 +72,88 @@ bool NotebookParser::load(const QString &filePath)
         } else if (type == "raw") {
             cell.type = CellType::Raw;
         } else {
-            continue;
+            return false;
         }
 
-        QJsonValue source = object.value("source");
+        cell.source = readSource(object.value("source"));
+        cell.metadata = object.value("metadata").toObject();
 
-        if (source.isString()) {
-            cell.source = source.toString();
-        } else if (source.isArray()) {
-            for (const QJsonValue &line : source.toArray()) {
-                if (line.isString()) {
-                    cell.source += line.toString();
-                }
+        cell.executionCount = object.value("execution_count");
+
+        // Parse outputs
+        QJsonArray outputs = object.value("outputs").toArray();
+
+        for (const QJsonValue &outputValue : outputs) {
+            if (!outputValue.isObject()) {
+                return false;
             }
+
+            QJsonObject outputObject = outputValue.toObject();
+
+            NotebookOutput output;
+
+            QString outputType =
+            outputObject.value("output_type").toString();
+
+            if (outputType == "stream") {
+                output.type = OutputType::Stream;
+
+                output.name =
+                outputObject.value("name").toString();
+
+                output.text =
+                readSource(outputObject.value("text"));
+
+            } else if (outputType == "display_data") {
+                output.type = OutputType::DisplayData;
+
+                output.data =
+                outputObject.value("data").toObject();
+
+                output.metadata =
+                outputObject.value("metadata").toObject();
+
+            } else if (outputType == "execute_result") {
+                output.type = OutputType::ExecuteResult;
+
+                output.data =
+                outputObject.value("data").toObject();
+
+                output.metadata =
+                outputObject.value("metadata").toObject();
+
+                output.executionCount =
+                outputObject.value("execution_count");
+
+            } else if (outputType == "error") {
+                output.type = OutputType::Error;
+
+                output.ename =
+                outputObject.value("ename").toString();
+
+                output.evalue =
+                outputObject.value("evalue").toString();
+
+                QJsonArray traceback =
+                outputObject.value("traceback").toArray();
+
+                for (const QJsonValue &line : traceback) {
+                    if (line.isString()) {
+                        output.traceback.append(line.toString());
+                    }
+                }
+
+            } else {
+                output.type = OutputType::Unknown;
+            }
+
+            cell.outputs.append(output);
         }
 
-        m_cells.append(cell);
+        parsedCells.append(cell);
     }
+
+    m_cells = parsedCells;
 
     return true;
 }
