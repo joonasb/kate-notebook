@@ -34,9 +34,7 @@ TEST_CASE("Serializer saves and reloads a notebook")
     };
 
     QJsonObject metadata;
-    metadata.insert("language_info", QJsonObject{
-        {"name", "python"}
-    });
+    metadata.insert("language_info", QJsonObject { { "name", "python" } });
 
     NotebookSerializer serializer;
 
@@ -62,7 +60,7 @@ TEST_CASE("Serializer saves and reloads a notebook")
 
     REQUIRE(loadedCells.at(1).outputs.size() == 1);
 
-    const auto &loadedOutput = loadedCells.at(1).outputs.at(0);
+    const auto& loadedOutput = loadedCells.at(1).outputs.at(0);
 
     CHECK(loadedOutput.type == OutputType::Stream);
     CHECK(loadedOutput.name == "stdout");

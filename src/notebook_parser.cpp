@@ -1,12 +1,12 @@
 #include "notebook_parser.h"
 
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QJsonArray>
 #include <QJsonValue>
 
-static QString readSource(const QJsonValue &source)
+static QString readSource(const QJsonValue& source)
 {
     if (source.isString()) {
         return source.toString();
@@ -15,7 +15,7 @@ static QString readSource(const QJsonValue &source)
     QString result;
 
     if (source.isArray()) {
-        for (const QJsonValue &line : source.toArray()) {
+        for (const QJsonValue& line : source.toArray()) {
             if (line.isString()) {
                 result += line.toString();
             }
@@ -25,7 +25,7 @@ static QString readSource(const QJsonValue &source)
     return result;
 }
 
-bool NotebookParser::load(const QString &filePath)
+bool NotebookParser::load(const QString& filePath)
 {
     QFile file(filePath);
 
@@ -35,29 +35,26 @@ bool NotebookParser::load(const QString &filePath)
 
     QJsonParseError error;
 
-    QJsonDocument document =
-    QJsonDocument::fromJson(file.readAll(), &error);
+    QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &error);
 
-    if (error.error != QJsonParseError::NoError ||
-        !document.isObject()) {
+    if (error.error != QJsonParseError::NoError || !document.isObject()) {
         return false;
-        }
+    }
 
-        QJsonObject root = document.object();
+    QJsonObject root = document.object();
 
-        m_metadata = root.value("metadata").toObject();
-        m_nbformatMinor = root.value("nbformat_minor").toInt(5);
+    QJsonObject parsedMetadata = root.value("metadata").toObject();
+    int parsedNbformatMinor = root.value("nbformat_minor").toInt(5);
 
-    if (root.value("nbformat").toInt() != 4 ||
-        !root.value("cells").isArray()) {
+    if (root.value("nbformat").toInt() != 4 || !root.value("cells").isArray()) {
         return false;
-        }
+    }
 
-        QList<NotebookCell> parsedCells;
+    QList<NotebookCell> parsedCells;
 
     QJsonArray cells = root.value("cells").toArray();
 
-    for (const QJsonValue &value : cells) {
+    for (const QJsonValue& value : cells) {
         if (!value.isObject()) {
             return false;
         }
@@ -86,7 +83,7 @@ bool NotebookParser::load(const QString &filePath)
         // Parse outputs
         QJsonArray outputs = object.value("outputs").toArray();
 
-        for (const QJsonValue &outputValue : outputs) {
+        for (const QJsonValue& outputValue : outputs) {
             if (!outputValue.isObject()) {
                 return false;
             }
@@ -95,52 +92,41 @@ bool NotebookParser::load(const QString &filePath)
 
             NotebookOutput output;
 
-            QString outputType =
-            outputObject.value("output_type").toString();
+            QString outputType = outputObject.value("output_type").toString();
 
             if (outputType == "stream") {
                 output.type = OutputType::Stream;
 
-                output.name =
-                outputObject.value("name").toString();
+                output.name = outputObject.value("name").toString();
 
-                output.text =
-                readSource(outputObject.value("text"));
+                output.text = readSource(outputObject.value("text"));
 
             } else if (outputType == "display_data") {
                 output.type = OutputType::DisplayData;
 
-                output.data =
-                outputObject.value("data").toObject();
+                output.data = outputObject.value("data").toObject();
 
-                output.metadata =
-                outputObject.value("metadata").toObject();
+                output.metadata = outputObject.value("metadata").toObject();
 
             } else if (outputType == "execute_result") {
                 output.type = OutputType::ExecuteResult;
 
-                output.data =
-                outputObject.value("data").toObject();
+                output.data = outputObject.value("data").toObject();
 
-                output.metadata =
-                outputObject.value("metadata").toObject();
+                output.metadata = outputObject.value("metadata").toObject();
 
-                output.executionCount =
-                outputObject.value("execution_count");
+                output.executionCount = outputObject.value("execution_count");
 
             } else if (outputType == "error") {
                 output.type = OutputType::Error;
 
-                output.ename =
-                outputObject.value("ename").toString();
+                output.ename = outputObject.value("ename").toString();
 
-                output.evalue =
-                outputObject.value("evalue").toString();
+                output.evalue = outputObject.value("evalue").toString();
 
-                QJsonArray traceback =
-                outputObject.value("traceback").toArray();
+                QJsonArray traceback = outputObject.value("traceback").toArray();
 
-                for (const QJsonValue &line : traceback) {
+                for (const QJsonValue& line : traceback) {
                     if (line.isString()) {
                         output.traceback.append(line.toString());
                     }
@@ -157,6 +143,8 @@ bool NotebookParser::load(const QString &filePath)
     }
 
     m_cells = parsedCells;
+    m_metadata = parsedMetadata;
+    m_nbformatMinor = parsedNbformatMinor;
 
     return true;
 }

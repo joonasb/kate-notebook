@@ -6,7 +6,7 @@
 #include <QJsonObject>
 #include <QJsonValue>
 
-static QJsonValue serializeSource(const QString &source)
+static QJsonValue serializeSource(const QString& source)
 {
     QJsonArray lines;
 
@@ -29,64 +29,64 @@ static QJsonValue serializeSource(const QString &source)
 static QString cellTypeString(CellType type)
 {
     switch (type) {
-        case CellType::Code:
-            return "code";
-        case CellType::Markdown:
-            return "markdown";
-        case CellType::Raw:
-            return "raw";
+    case CellType::Code:
+        return "code";
+    case CellType::Markdown:
+        return "markdown";
+    case CellType::Raw:
+        return "raw";
     }
 
     return "raw";
 }
 
-QJsonObject NotebookSerializer::serializeOutput( const NotebookOutput &output) const
+QJsonObject NotebookSerializer::serializeOutput(const NotebookOutput& output) const
 {
     QJsonObject object;
 
     switch (output.type) {
-        case OutputType::Stream:
-            object["output_type"] = "stream";
-            object["name"] = output.name;
-            object["text"] = serializeSource(output.text);
-            break;
+    case OutputType::Stream:
+        object["output_type"] = "stream";
+        object["name"] = output.name;
+        object["text"] = serializeSource(output.text);
+        break;
 
-        case OutputType::DisplayData:
-            object["output_type"] = "display_data";
-            object["data"] = output.data;
-            object["metadata"] = output.metadata;
-            break;
+    case OutputType::DisplayData:
+        object["output_type"] = "display_data";
+        object["data"] = output.data;
+        object["metadata"] = output.metadata;
+        break;
 
-        case OutputType::ExecuteResult:
-            object["output_type"] = "execute_result";
-            object["data"] = output.data;
-            object["metadata"] = output.metadata;
-            object["execution_count"] = output.executionCount;
-            break;
+    case OutputType::ExecuteResult:
+        object["output_type"] = "execute_result";
+        object["data"] = output.data;
+        object["metadata"] = output.metadata;
+        object["execution_count"] = output.executionCount;
+        break;
 
-        case OutputType::Error: {
-            object["output_type"] = "error";
-            object["ename"] = output.ename;
-            object["evalue"] = output.evalue;
+    case OutputType::Error: {
+        object["output_type"] = "error";
+        object["ename"] = output.ename;
+        object["evalue"] = output.evalue;
 
-            QJsonArray traceback;
+        QJsonArray traceback;
 
-            for (const QString &line : output.traceback) {
-                traceback.append(line);
-            }
-
-            object["traceback"] = traceback;
-            break;
+        for (const QString& line : output.traceback) {
+            traceback.append(line);
         }
 
-        case OutputType::Unknown:
-            break;
+        object["traceback"] = traceback;
+        break;
+    }
+
+    case OutputType::Unknown:
+        break;
     }
 
     return object;
 }
 
-QJsonObject NotebookSerializer::serializeCell(const NotebookCell &cell) const
+QJsonObject NotebookSerializer::serializeCell(const NotebookCell& cell) const
 {
     QJsonObject object;
 
@@ -99,7 +99,7 @@ QJsonObject NotebookSerializer::serializeCell(const NotebookCell &cell) const
 
         QJsonArray outputs;
 
-        for (const NotebookOutput &output : cell.outputs) {
+        for (const NotebookOutput& output : cell.outputs) {
             if (output.type != OutputType::Unknown) {
                 outputs.append(serializeOutput(output));
             }
@@ -111,11 +111,12 @@ QJsonObject NotebookSerializer::serializeCell(const NotebookCell &cell) const
     return object;
 }
 
-bool NotebookSerializer::save(const QString &filePath,const QList<NotebookCell> &cells,const QJsonObject &metadata,int nbformatMinor) {
+bool NotebookSerializer::save(const QString& filePath, const QList<NotebookCell>& cells, const QJsonObject& metadata, int nbformatMinor)
+{
     QJsonObject root;
     QJsonArray cellArray;
 
-    for (const NotebookCell &cell : cells) {
+    for (const NotebookCell& cell : cells) {
         cellArray.append(serializeCell(cell));
     }
 

@@ -1,19 +1,19 @@
 #include "notebook_parser.h"
 
+#include "notebook_serializer.h"
 #include <QCoreApplication>
 #include <QDebug>
 #include <QJsonObject>
-#include "notebook_serializer.h"
 
 static QString cellTypeName(CellType type)
 {
     switch (type) {
-        case CellType::Code:
-            return "CODE";
-        case CellType::Markdown:
-            return "MARKDOWN";
-        case CellType::Raw:
-            return "RAW";
+    case CellType::Code:
+        return "CODE";
+    case CellType::Markdown:
+        return "MARKDOWN";
+    case CellType::Raw:
+        return "RAW";
     }
 
     return "UNKNOWN";
@@ -22,22 +22,22 @@ static QString cellTypeName(CellType type)
 static QString outputTypeName(OutputType type)
 {
     switch (type) {
-        case OutputType::Stream:
-            return "STREAM";
-        case OutputType::DisplayData:
-            return "DISPLAY DATA";
-        case OutputType::ExecuteResult:
-            return "EXECUTE RESULT";
-        case OutputType::Error:
-            return "ERROR";
-        case OutputType::Unknown:
-            return "UNKNOWN";
+    case OutputType::Stream:
+        return "STREAM";
+    case OutputType::DisplayData:
+        return "DISPLAY DATA";
+    case OutputType::ExecuteResult:
+        return "EXECUTE RESULT";
+    case OutputType::Error:
+        return "ERROR";
+    case OutputType::Unknown:
+        return "UNKNOWN";
     }
 
     return "UNKNOWN";
 }
 
-static QString executionCountText(const QJsonValue &value)
+static QString executionCountText(const QJsonValue& value)
 {
     if (value.isNull() || value.isUndefined())
         return "None";
@@ -48,7 +48,7 @@ static QString executionCountText(const QJsonValue &value)
     return value.toString();
 }
 
-int main(int argc, char *argv[])
+int main(int argc, char* argv[])
 {
     QCoreApplication app(argc, argv);
 
@@ -71,57 +71,57 @@ int main(int argc, char *argv[])
 
     int cellNumber = 1;
 
-    for (const NotebookCell &cell : cells) {
+    for (const NotebookCell& cell : cells) {
         qInfo().noquote()
-        << QString("\nCell %1 [%2]")
-        .arg(cellNumber++)
-        .arg(cellTypeName(cell.type));
+            << QString("\nCell %1 [%2]")
+                   .arg(cellNumber++)
+                   .arg(cellTypeName(cell.type));
 
         qInfo().noquote() << cell.source;
 
         if (cell.type == CellType::Code) {
             qInfo() << "Execution count:"
-            << executionCountText(cell.executionCount);
+                    << executionCountText(cell.executionCount);
 
             qInfo() << "Outputs:" << cell.outputs.size();
 
-            for (const NotebookOutput &output : cell.outputs) {
+            for (const NotebookOutput& output : cell.outputs) {
                 qInfo().noquote()
-                << QString("\n  [%1]")
-                .arg(outputTypeName(output.type));
+                    << QString("\n  [%1]")
+                           .arg(outputTypeName(output.type));
 
                 switch (output.type) {
-                    case OutputType::Stream:
-                        qInfo().noquote()
+                case OutputType::Stream:
+                    qInfo().noquote()
                         << "  Name:" << output.name;
-                        qInfo().noquote()
+                    qInfo().noquote()
                         << "  Text:" << output.text;
-                        break;
+                    break;
 
-                    case OutputType::DisplayData:
-                        qInfo() << "  MIME types:"
-                        << output.data.keys();
-                        break;
+                case OutputType::DisplayData:
+                    qInfo() << "  MIME types:"
+                            << output.data.keys();
+                    break;
 
-                    case OutputType::ExecuteResult:
-                        qInfo() << "  Execution count:"
-                        << executionCountText(output.executionCount);
-                        qInfo() << "  MIME types:"
-                        << output.data.keys();
-                        break;
+                case OutputType::ExecuteResult:
+                    qInfo() << "  Execution count:"
+                            << executionCountText(output.executionCount);
+                    qInfo() << "  MIME types:"
+                            << output.data.keys();
+                    break;
 
-                    case OutputType::Error:
-                        qInfo().noquote()
+                case OutputType::Error:
+                    qInfo().noquote()
                         << "  Error:" << output.ename;
-                        qInfo().noquote()
+                    qInfo().noquote()
                         << "  Message:" << output.evalue;
-                        qInfo() << "  Traceback lines:"
-                        << output.traceback.size();
-                        break;
+                    qInfo() << "  Traceback lines:"
+                            << output.traceback.size();
+                    break;
 
-                    case OutputType::Unknown:
-                        qInfo() << "  Unknown output type";
-                        break;
+                case OutputType::Unknown:
+                    qInfo() << "  Unknown output type";
+                    break;
                 }
             }
         }
@@ -156,22 +156,18 @@ int main(int argc, char *argv[])
 
     if (identical) {
         for (qsizetype i = 0; i < originalCells.size(); ++i) {
-            const auto &original = originalCells.at(i);
-            const auto &saved = savedCells.at(i);
+            const auto& original = originalCells.at(i);
+            const auto& saved = savedCells.at(i);
 
-            if (original.type != saved.type ||
-                original.source != saved.source ||
-                original.metadata != saved.metadata ||
-                original.outputs.size() != saved.outputs.size() ||
-                original.executionCount != saved.executionCount) {
+            if (original.type != saved.type || original.source != saved.source || original.metadata != saved.metadata || original.outputs.size() != saved.outputs.size() || original.executionCount != saved.executionCount) {
                 identical = false;
-            break;
-                }
+                break;
+            }
         }
     }
 
     qInfo() << "Content comparison:"
-    << (identical ? "PASSED" : "FAILED");
+            << (identical ? "PASSED" : "FAILED");
 
     return 0;
 }

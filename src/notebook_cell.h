@@ -1,10 +1,10 @@
 #pragma once
 
-#include <QString>
-#include <QStringList>
-#include <QList>
 #include <QJsonObject>
 #include <QJsonValue>
+#include <QList>
+#include <QString>
+#include <QStringList>
 
 enum class CellType {
     Code,

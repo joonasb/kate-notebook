@@ -2,14 +2,13 @@
 
 #include "notebook_cell.h"
 
-#include <QString>
-#include <QList>
 #include <QJsonObject>
+#include <QList>
+#include <QString>
 
-class NotebookParser
-{
+class NotebookParser {
 public:
-    bool load(const QString &filePath);
+    bool load(const QString& filePath);
     QList<NotebookCell> cells() const;
 
     QJsonObject metadata() const;
