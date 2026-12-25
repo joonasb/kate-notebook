@@ -13,6 +13,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core)
 add_executable(kate-notebook
     src/main.cpp
     src/notebook_parser.cpp
+    src/notebook_serializer.cpp
 )
 
 target_link_libraries(kate-notebook

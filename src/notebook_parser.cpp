@@ -45,6 +45,9 @@ bool NotebookParser::load(const QString &filePath)
 
         QJsonObject root = document.object();
 
+        m_metadata = root.value("metadata").toObject();
+        m_nbformatMinor = root.value("nbformat_minor").toInt(5);
+
     if (root.value("nbformat").toInt() != 4 ||
         !root.value("cells").isArray()) {
         return false;
@@ -161,4 +164,14 @@ bool NotebookParser::load(const QString &filePath)
 QList<NotebookCell> NotebookParser::cells() const
 {
     return m_cells;
+}
+
+QJsonObject NotebookParser::metadata() const
+{
+    return m_metadata;
+}
+
+int NotebookParser::nbformatMinor() const
+{
+    return m_nbformatMinor;
 }

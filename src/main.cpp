@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QDebug>
 #include <QJsonObject>
+#include "notebook_serializer.h"
 
 static QString cellTypeName(CellType type)
 {
@@ -125,6 +126,52 @@ int main(int argc, char *argv[])
             }
         }
     }
+
+    NotebookSerializer serializer;
+
+    QString outputPath = "examples/saved_notebook.ipynb";
+
+    if (!serializer.save(outputPath, cells, parser.metadata(), parser.nbformatMinor())) {
+        qCritical() << "Failed to save notebook!";
+        return 1;
+    }
+
+    qInfo() << "\nNotebook saved to:" << outputPath;
+
+    NotebookParser verificationParser;
+
+    if (!verificationParser.load(outputPath)) {
+        qCritical() << "Failed to reload saved notebook!";
+        return 1;
+    }
+
+    qInfo() << "Reload successful!";
+    qInfo() << "Verified cells:"
+            << verificationParser.cells().size();
+
+    const auto originalCells = parser.cells();
+    const auto savedCells = verificationParser.cells();
+
+    bool identical = originalCells.size() == savedCells.size();
+
+    if (identical) {
+        for (qsizetype i = 0; i < originalCells.size(); ++i) {
+            const auto &original = originalCells.at(i);
+            const auto &saved = savedCells.at(i);
+
+            if (original.type != saved.type ||
+                original.source != saved.source ||
+                original.metadata != saved.metadata ||
+                original.outputs.size() != saved.outputs.size() ||
+                original.executionCount != saved.executionCount) {
+                identical = false;
+            break;
+                }
+        }
+    }
+
+    qInfo() << "Content comparison:"
+    << (identical ? "PASSED" : "FAILED");
 
     return 0;
 }
