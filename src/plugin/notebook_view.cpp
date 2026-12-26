@@ -1,8 +1,11 @@
 #include "notebook_view.h"
 #include "notebook_parser.h"
 
+#include <KTextEditor/Document>
+#include <KTextEditor/Editor>
+#include <KTextEditor/View>
 #include <QFontDatabase>
-#include <QFrame>
+#include <QFontMetrics>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QVBoxLayout>
@@ -23,7 +26,30 @@ static QLabel* createText(const QString& text, Qt::TextFormat format)
     return label;
 }
 
-// Tekee koodisolun: vasemmalle numero, oikealle koodi kehyksen sisään
+// Tekee Katen oman editorin, jossa koodi näkyy väreissä
+static QWidget* createCodeEditor(const QString& code, QWidget* parent)
+{
+    KTextEditor::Document* document = KTextEditor::Editor::instance()->createDocument(parent);
+    document->setText(code);
+    document->setHighlightingMode("Python");
+    document->setReadWrite(false);
+
+    KTextEditor::View* view = document->createView(parent);
+    view->setStatusBarEnabled(false);
+    view->setConfigValue("line-numbers", false);
+    view->setConfigValue("icon-bar", false);
+    view->setConfigValue("folding-bar", false);
+    view->setConfigValue("modification-markers", false);
+    view->setConfigValue("scrollbar-minimap", false);
+
+    // Editorin korkeus rivien määrän mukaan
+    const int lineHeight = QFontMetrics(view->configValue("font").value<QFont>()).height();
+    view->setFixedHeight(document->lines() * lineHeight + 30);
+
+    return view;
+}
+
+// Tekee koodisolun: vasemmalle numero, oikealle koodi
 static QWidget* createCodeCell(const NotebookCell& cell)
 {
     auto* row = new QWidget;
@@ -35,13 +61,7 @@ static QWidget* createCodeCell(const NotebookCell& cell)
     numberLabel->setAlignment(Qt::AlignTop | Qt::AlignRight);
     rowLayout->addWidget(numberLabel);
 
-    auto* frame = new QFrame;
-    frame->setFrameShape(QFrame::Box);
-    frame->setBackgroundRole(QPalette::Base);
-    frame->setAutoFillBackground(true);
-    auto* frameLayout = new QVBoxLayout(frame);
-    frameLayout->addWidget(createText(cell.source, Qt::PlainText));
-    rowLayout->addWidget(frame, 1);
+    rowLayout->addWidget(createCodeEditor(cell.source, row), 1);
 
     return row;
 }
@@ -95,6 +115,6 @@ void NotebookView::load(const QString& path)
         }
     }
 
-    layout->addStretch();
+    layout->addStretch(1);
     setWidget(page);
 }
