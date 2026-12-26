@@ -80,6 +80,7 @@ QJsonObject NotebookSerializer::serializeOutput(const NotebookOutput& output) co
     }
 
     case OutputType::Unknown:
+        object = output.raw;
         break;
     }
 
@@ -106,9 +107,7 @@ QJsonObject NotebookSerializer::serializeCell(const NotebookCell& cell) const
         QJsonArray outputs;
 
         for (const NotebookOutput& output : cell.outputs) {
-            if (output.type != OutputType::Unknown) {
                 outputs.append(serializeOutput(output));
-            }
         }
 
         object["outputs"] = outputs;

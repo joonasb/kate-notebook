@@ -30,6 +30,7 @@ struct NotebookOutput {
     // MIME data: text/plain, text/html, image/png, etc.
     QJsonObject data;
     QJsonObject metadata;
+    QJsonObject raw;
 
     // Error output
     QString ename;

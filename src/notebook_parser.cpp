@@ -136,6 +136,7 @@ bool NotebookParser::load(const QString& filePath)
 
             } else {
                 output.type = OutputType::Unknown;
+                output.raw = outputObject;
             }
 
             cell.outputs.append(output);
