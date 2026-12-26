@@ -4,8 +4,9 @@
 #include <KPluginFactory>
 #include <KTextEditor/Document>
 #include <KTextEditor/MainWindow>
-#include <KTextEditor/Message>
 #include <KTextEditor/View>
+#include <QIcon>
+#include <QPlainTextEdit>
 
 K_PLUGIN_CLASS_WITH_JSON(KateNotebookPlugin, "katenotebookplugin.json")
 
@@ -16,7 +17,14 @@ KateNotebookPlugin::KateNotebookPlugin(QObject* parent)
 
 QObject* KateNotebookPlugin::createView(KTextEditor::MainWindow* mainWindow)
 {
-    connect(mainWindow, &KTextEditor::MainWindow::viewChanged, this, [](KTextEditor::View* view) {
+    // Luodaan sivupaneeli ja sen sisään tekstilaatikko
+    QWidget* panel = mainWindow->createToolView(this, "kate_notebook", KTextEditor::MainWindow::Right, QIcon::fromTheme("text-x-generic"), "Notebook");
+
+    auto* textBox = new QPlainTextEdit(panel);
+    textBox->setReadOnly(true);
+
+    // Ajetaan aina, kun käyttäjä avaa tiedoston tai vaihtaa välilehteä
+    connect(mainWindow, &KTextEditor::MainWindow::viewChanged, textBox, [mainWindow, panel, textBox](KTextEditor::View* view) {
         if (!view) {
             return;
         }
@@ -24,18 +32,32 @@ QObject* KateNotebookPlugin::createView(KTextEditor::MainWindow* mainWindow)
         const QString name = view->document()->url().fileName();
 
         if (name.endsWith(".ipynb")) {
-
             NotebookParser parser;
 
             if (!parser.load(view->document()->url().toLocalFile())) {
                 return;
             }
 
-            const QString text = QString("Notebook avattu, %1 solua").arg(parser.cells().size());
-            auto* message = new KTextEditor::Message(text);
+            QString text;
 
-            message->setAutoHide(3000);
-            view->document()->postMessage(message);
+            for (const NotebookCell& cell : parser.cells()) {
+                if (cell.type == CellType::Code) {
+                    text += "[Koodi]\n";
+                } else {
+                    text += "[Teksti]\n";
+                }
+
+                text += cell.source + "\n\n";
+
+                for (const NotebookOutput& output : cell.outputs) {
+                    if (!output.text.isEmpty()) {
+                        text += "[Tulos]\n" + output.text + "\n";
+                    }
+                }
+            }
+
+            textBox->setPlainText(text);
+            mainWindow->showToolView(panel);
         }
     });
 
