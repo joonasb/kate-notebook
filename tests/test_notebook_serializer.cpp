@@ -2,6 +2,10 @@
 #include "notebook_serializer.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 
 #include <QTemporaryDir>
 
@@ -65,4 +69,43 @@ TEST_CASE("Serializer saves and reloads a notebook")
     CHECK(loadedOutput.type == OutputType::Stream);
     CHECK(loadedOutput.name == "stdout");
     CHECK(loadedOutput.text == "Hello from Jupyter!");
+}
+
+TEST_CASE("Serializer preserves cell id")
+{
+    QTemporaryDir tempDir;
+    REQUIRE(tempDir.isValid());
+
+    const QString inputPath = tempDir.filePath("input.ipynb");
+    const QString outputPath = tempDir.filePath("output.ipynb");
+
+    // Luodaan pieni notebook, jonka solulla on id
+    QFile input(inputPath);
+    REQUIRE(input.open(QIODevice::WriteOnly));
+    input.write(R"({
+        "cells": [
+            { "cell_type": "markdown", "id": "abc123", "metadata": {}, "source": "Moi" }
+        ],
+        "metadata": {},
+        "nbformat": 4,
+        "nbformat_minor": 5
+    })");
+    input.close();
+
+    // TODO 1: luo NotebookParser ja lataa inputPath
+    NotebookParser parser;
+    REQUIRE(parser.load(inputPath));
+
+    // TODO 2: luo NotebookSerializer ja tallenna outputPathiin
+    NotebookSerializer serializer;
+    REQUIRE(serializer.save(outputPath, parser.cells(), parser.metadata(), parser.nbformatMinor()));
+
+    // Luetaan tallennettu tiedosto suoraan JSONina
+    QFile output(outputPath);
+    REQUIRE(output.open(QIODevice::ReadOnly));
+    const QJsonObject root = QJsonDocument::fromJson(output.readAll()).object();
+    const QJsonObject cell = root.value("cells").toArray().at(0).toObject();
+
+    // TODO 3: tarkista, että cellin "id" on "abc123"
+    CHECK(cell.value("id").toString() == "abc123");
 }
