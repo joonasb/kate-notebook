@@ -95,6 +95,9 @@ QJsonObject NotebookSerializer::serializeCell(const NotebookCell& cell) const
     if (!cell.id.isEmpty()) {
         object["id"] = cell.id;
     }
+    if (!cell.attachments.isEmpty()) {
+        object["attachments"] = cell.attachments;
+    }
     object["source"] = serializeSource(cell.source);
 
     if (cell.type == CellType::Code) {
