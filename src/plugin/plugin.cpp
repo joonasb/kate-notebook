@@ -8,6 +8,46 @@
 #include <QIcon>
 #include <QTextEdit>
 
+// Lukee notebookin ja palauttaa sen sisällön Markdown-tekstinä
+static QString notebookToMarkdown(const QString& path)
+{
+    NotebookParser parser;
+
+    if (!parser.load(path)) {
+        return "Notebookin lukeminen ei onnistunut.";
+    }
+
+    QString text;
+
+    for (const NotebookCell& cell : parser.cells()) {
+        if (cell.type == CellType::Code) {
+            text += "```\n" + cell.source + "\n```\n\n";
+        } else {
+            text += cell.source + "\n\n";
+        }
+
+        for (const NotebookOutput& output : cell.outputs) {
+            if (!output.text.isEmpty()) {
+                text += "**Tulos:**\n\n```\n" + output.text + "\n```\n\n";
+            }
+
+            const QString result = output.data.value("text/plain").toVariant().toStringList().join("");
+
+            if (!result.isEmpty()) {
+                text += "**Tulos:**\n\n```\n" + result + "\n```\n\n";
+            }
+
+            if (output.type == OutputType::Error) {
+                text += "**Virhe:**\n\n```\n" + output.ename + ": " + output.evalue + "\n```\n\n";
+            }
+        }
+
+        text += "---\n\n";
+    }
+
+    return text;
+}
+
 K_PLUGIN_CLASS_WITH_JSON(KateNotebookPlugin, "katenotebookplugin.json")
 
 KateNotebookPlugin::KateNotebookPlugin(QObject* parent)
@@ -29,45 +69,17 @@ QObject* KateNotebookPlugin::createView(KTextEditor::MainWindow* mainWindow)
             return;
         }
 
-        const QString name = view->document()->url().fileName();
+        KTextEditor::Document* document = view->document();
 
-        if (name.endsWith(".ipynb")) {
-            NotebookParser parser;
-
-            if (!parser.load(view->document()->url().toLocalFile())) {
-                return;
-            }
-
-            QString text;
-
-            for (const NotebookCell& cell : parser.cells()) {
-                if (cell.type == CellType::Code) {
-                    text += "```\n" + cell.source + "\n```\n\n";
-                } else {
-                    text += cell.source + "\n\n";
-                }
-
-                for (const NotebookOutput& output : cell.outputs) {
-                    if (!output.text.isEmpty()) {
-                        text += "**Tulos:**\n\n```\n" + output.text + "\n```\n\n";
-                    }
-
-                    const QString result = output.data.value("text/plain").toVariant().toStringList().join("");
-
-                    if (!result.isEmpty()) {
-                        text += "**Tulos:**\n\n```\n" + result + "\n```\n\n";
-                    }
-
-                    if (output.type == OutputType::Error) {
-                        text += "**Virhe:**\n\n```\n" + output.ename + ": " + output.evalue + "\n```\n\n";
-                    }
-                }
-
-                text += "---\n\n";
-            }
-
-            textBox->setMarkdown(text);
+        if (document->url().fileName().endsWith(".ipynb")) {
+            textBox->setMarkdown(notebookToMarkdown(document->url().toLocalFile()));
             mainWindow->showToolView(panel);
+
+            // Päivitetään paneeli, kun notebook tallennetaan
+            disconnect(document, nullptr, textBox, nullptr);
+            connect(document, &KTextEditor::Document::documentSavedOrUploaded, textBox, [document, textBox] {
+                textBox->setMarkdown(notebookToMarkdown(document->url().toLocalFile()));
+            });
         } else {
             mainWindow->hideToolView(panel);
         }
