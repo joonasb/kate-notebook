@@ -1,0 +1,6 @@
+{
+    "KPlugin": {
+        "Name": "Kate Notebook",
+        "Description": "Jupyter-notebook support to kate"
+    }
+}

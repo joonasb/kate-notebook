@@ -37,6 +37,26 @@ target_link_libraries(kate-notebook
     kate-notebook-core
 )
 
+find_package(KF6TextEditor REQUIRED)
+find_package(KF6CoreAddons REQUIRED)
+
+add_library(katenotebookplugin MODULE
+    src/plugin/plugin.cpp
+    src/plugin/plugin.h
+)
+
+set_target_properties(katenotebookplugin PROPERTIES
+    AUTOMOC ON
+    PREFIX ""
+    LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/plugins/kf6/ktexteditor
+)
+
+target_link_libraries(katenotebookplugin
+    PRIVATE
+    KF6::TextEditor
+    KF6::CoreAddons
+)
+
 if(BUILD_TESTING)
     find_package(Catch2 3 REQUIRED)
 
