@@ -68,6 +68,8 @@ QObject* KateNotebookPlugin::createView(KTextEditor::MainWindow* mainWindow)
 
             textBox->setMarkdown(text);
             mainWindow->showToolView(panel);
+        } else {
+            mainWindow->hideToolView(panel);
         }
     });
 
