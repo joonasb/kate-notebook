@@ -6,7 +6,7 @@
 #include <KTextEditor/MainWindow>
 #include <KTextEditor/View>
 #include <QIcon>
-#include <QPlainTextEdit>
+#include <QTextEdit>
 
 K_PLUGIN_CLASS_WITH_JSON(KateNotebookPlugin, "katenotebookplugin.json")
 
@@ -20,7 +20,7 @@ QObject* KateNotebookPlugin::createView(KTextEditor::MainWindow* mainWindow)
     // Luodaan sivupaneeli ja sen sisään tekstilaatikko
     QWidget* panel = mainWindow->createToolView(this, "kate_notebook", KTextEditor::MainWindow::Right, QIcon::fromTheme("text-x-generic"), "Notebook");
 
-    auto* textBox = new QPlainTextEdit(panel);
+    auto* textBox = new QTextEdit(panel);
     textBox->setReadOnly(true);
 
     // Ajetaan aina, kun käyttäjä avaa tiedoston tai vaihtaa välilehteä
@@ -42,31 +42,31 @@ QObject* KateNotebookPlugin::createView(KTextEditor::MainWindow* mainWindow)
 
             for (const NotebookCell& cell : parser.cells()) {
                 if (cell.type == CellType::Code) {
-                    text += "[Koodi]\n";
+                    text += "```\n" + cell.source + "\n```\n\n";
                 } else {
-                    text += "[Teksti]\n";
+                    text += cell.source + "\n\n";
                 }
-
-                text += cell.source + "\n\n";
 
                 for (const NotebookOutput& output : cell.outputs) {
                     if (!output.text.isEmpty()) {
-                        text += "[Tulos]\n" + output.text + "\n";
+                        text += "**Tulos:**\n\n```\n" + output.text + "\n```\n\n";
                     }
 
                     const QString result = output.data.value("text/plain").toVariant().toStringList().join("");
 
                     if (!result.isEmpty()) {
-                        text += "[Tulos]\n" + result + "\n\n";
+                        text += "**Tulos:**\n\n```\n" + result + "\n```\n\n";
                     }
 
                     if (output.type == OutputType::Error) {
-                        text += "[Virhe]\n" + output.ename + ": " + output.evalue + "\n\n";
+                        text += "**Virhe:**\n\n```\n" + output.ename + ": " + output.evalue + "\n```\n\n";
                     }
                 }
+
+                text += "---\n\n";
             }
 
-            textBox->setPlainText(text);
+            textBox->setMarkdown(text);
             mainWindow->showToolView(panel);
         }
     });
