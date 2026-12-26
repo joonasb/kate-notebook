@@ -1,6 +1,6 @@
 #include "notebook_serializer.h"
 
-#include <QFile>
+#include <QSaveFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -133,7 +133,7 @@ bool NotebookSerializer::save(const QString& filePath, const QList<NotebookCell>
 
     QJsonDocument document(root);
 
-    QFile file(filePath);
+    QSaveFile file(filePath);
 
     if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         return false;
@@ -141,5 +141,5 @@ bool NotebookSerializer::save(const QString& filePath, const QList<NotebookCell>
 
     file.write(document.toJson(QJsonDocument::Indented));
 
-    return true;
+    return file.commit();
 }
