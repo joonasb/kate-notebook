@@ -84,7 +84,7 @@ TEST_CASE("Serializer preserves cell id")
     REQUIRE(input.open(QIODevice::WriteOnly));
     input.write(R"({
         "cells": [
-            { "cell_type": "markdown", "id": "abc123", "metadata": {}, "source": "Moi" }
+            { "cell_type": "markdown", "id": "abc123", "attachments": {"kuva.png": {"image/png": "testi123"}}, "metadata": {}, "source": "Moi" }
         ],
         "metadata": {},
         "nbformat": 4,
@@ -108,4 +108,7 @@ TEST_CASE("Serializer preserves cell id")
 
     // TODO 3: tarkista, että cellin "id" on "abc123"
     CHECK(cell.value("id").toString() == "abc123");
+
+    const QJsonObject image = cell.value("attachments").toObject().value("kuva.png").toObject();
+    CHECK(image.value("image/png").toString() == "testi123");
 }
