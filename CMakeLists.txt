@@ -18,6 +18,10 @@ add_library(kate-notebook-core
     src/notebook_serializer.cpp
 )
 
+set_target_properties(kate-notebook-core PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+)
+
 target_include_directories(kate-notebook-core
     PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -53,6 +57,7 @@ set_target_properties(katenotebookplugin PROPERTIES
 
 target_link_libraries(katenotebookplugin
     PRIVATE
+    kate-notebook-core
     KF6::TextEditor
     KF6::CoreAddons
 )

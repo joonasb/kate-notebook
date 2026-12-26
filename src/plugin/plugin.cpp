@@ -1,4 +1,5 @@
 #include "plugin.h"
+#include "notebook_parser.h"
 
 #include <KPluginFactory>
 #include <KTextEditor/Document>
@@ -23,7 +24,16 @@ QObject* KateNotebookPlugin::createView(KTextEditor::MainWindow* mainWindow)
         const QString name = view->document()->url().fileName();
 
         if (name.endsWith(".ipynb")) {
-            auto* message = new KTextEditor::Message("Notebook avattu!");
+
+            NotebookParser parser;
+
+            if (!parser.load(view->document()->url().toLocalFile())) {
+                return;
+            }
+
+            const QString text = QString("Notebook avattu, %1 solua").arg(parser.cells().size());
+            auto* message = new KTextEditor::Message(text);
+
             message->setAutoHide(3000);
             view->document()->postMessage(message);
         }
