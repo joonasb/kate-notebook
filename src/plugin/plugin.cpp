@@ -53,6 +53,16 @@ QObject* KateNotebookPlugin::createView(KTextEditor::MainWindow* mainWindow)
                     if (!output.text.isEmpty()) {
                         text += "[Tulos]\n" + output.text + "\n";
                     }
+
+                    const QString result = output.data.value("text/plain").toVariant().toStringList().join("");
+
+                    if (!result.isEmpty()) {
+                        text += "[Tulos]\n" + result + "\n\n";
+                    }
+
+                    if (output.type == OutputType::Error) {
+                        text += "[Virhe]\n" + output.ename + ": " + output.evalue + "\n\n";
+                    }
                 }
             }
 
