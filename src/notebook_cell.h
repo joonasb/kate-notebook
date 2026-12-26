@@ -43,6 +43,7 @@ struct NotebookOutput {
 struct NotebookCell {
     CellType type = CellType::Raw;
 
+    QString id;
     QString source;
 
     QList<NotebookOutput> outputs;

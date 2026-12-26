@@ -92,6 +92,9 @@ QJsonObject NotebookSerializer::serializeCell(const NotebookCell& cell) const
 
     object["cell_type"] = cellTypeString(cell.type);
     object["metadata"] = cell.metadata;
+    if (!cell.id.isEmpty()) {
+        object["id"] = cell.id;
+    }
     object["source"] = serializeSource(cell.source);
 
     if (cell.type == CellType::Code) {

@@ -77,6 +77,7 @@ bool NotebookParser::load(const QString& filePath)
 
         cell.source = readSource(object.value("source"));
         cell.metadata = object.value("metadata").toObject();
+        cell.id = object.value("id").toString();
 
         cell.executionCount = object.value("execution_count");
 
