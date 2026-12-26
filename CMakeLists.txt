@@ -47,6 +47,8 @@ find_package(KF6CoreAddons REQUIRED)
 add_library(katenotebookplugin MODULE
     src/plugin/plugin.cpp
     src/plugin/plugin.h
+    src/plugin/notebook_view.cpp
+    src/plugin/notebook_view.h
 )
 
 set_target_properties(katenotebookplugin PROPERTIES

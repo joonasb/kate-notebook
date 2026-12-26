@@ -1,52 +1,11 @@
 #include "plugin.h"
-#include "notebook_parser.h"
+#include "notebook_view.h"
 
 #include <KPluginFactory>
 #include <KTextEditor/Document>
 #include <KTextEditor/MainWindow>
 #include <KTextEditor/View>
-#include <QIcon>
-#include <QTextEdit>
-
-// Lukee notebookin ja palauttaa sen sisällön Markdown-tekstinä
-static QString notebookToMarkdown(const QString& path)
-{
-    NotebookParser parser;
-
-    if (!parser.load(path)) {
-        return "Notebookin lukeminen ei onnistunut.";
-    }
-
-    QString text;
-
-    for (const NotebookCell& cell : parser.cells()) {
-        if (cell.type == CellType::Code) {
-            text += "```\n" + cell.source + "\n```\n\n";
-        } else {
-            text += cell.source + "\n\n";
-        }
-
-        for (const NotebookOutput& output : cell.outputs) {
-            if (!output.text.isEmpty()) {
-                text += "**Tulos:**\n\n```\n" + output.text + "\n```\n\n";
-            }
-
-            const QString result = output.data.value("text/plain").toVariant().toStringList().join("");
-
-            if (!result.isEmpty()) {
-                text += "**Tulos:**\n\n```\n" + result + "\n```\n\n";
-            }
-
-            if (output.type == OutputType::Error) {
-                text += "**Virhe:**\n\n```\n" + output.ename + ": " + output.evalue + "\n```\n\n";
-            }
-        }
-
-        text += "---\n\n";
-    }
-
-    return text;
-}
+#include <QTimer>
 
 K_PLUGIN_CLASS_WITH_JSON(KateNotebookPlugin, "katenotebookplugin.json")
 
@@ -55,34 +14,41 @@ KateNotebookPlugin::KateNotebookPlugin(QObject* parent)
 {
 }
 
+// Avaa notebookin omaan välilehteensä
+static void openNotebook(KTextEditor::MainWindow* mainWindow, KTextEditor::Document* document)
+{
+    auto* notebookView = new NotebookView;
+    notebookView->setWindowTitle("Notebook: " + document->url().fileName());
+    notebookView->load(document->url().toLocalFile());
+    mainWindow->addWidget(notebookView);
+
+    // Päivitetään välilehti, kun tiedosto tallennetaan
+    QObject::connect(document, &KTextEditor::Document::documentSavedOrUploaded, notebookView, [document, notebookView] {
+        notebookView->load(document->url().toLocalFile());
+    });
+}
+
 QObject* KateNotebookPlugin::createView(KTextEditor::MainWindow* mainWindow)
 {
-    // Luodaan sivupaneeli ja sen sisään tekstilaatikko
-    QWidget* panel = mainWindow->createToolView(this, "kate_notebook", KTextEditor::MainWindow::Right, QIcon::fromTheme("text-x-generic"), "Notebook");
-
-    auto* textBox = new QTextEdit(panel);
-    textBox->setReadOnly(true);
-
     // Ajetaan aina, kun käyttäjä avaa tiedoston tai vaihtaa välilehteä
-    connect(mainWindow, &KTextEditor::MainWindow::viewChanged, textBox, [mainWindow, panel, textBox](KTextEditor::View* view) {
+    connect(mainWindow, &KTextEditor::MainWindow::viewChanged, this, [mainWindow](KTextEditor::View* view) {
         if (!view) {
             return;
         }
 
         KTextEditor::Document* document = view->document();
 
-        if (document->url().fileName().endsWith(".ipynb")) {
-            textBox->setMarkdown(notebookToMarkdown(document->url().toLocalFile()));
-            mainWindow->showToolView(panel);
-
-            // Päivitetään paneeli, kun notebook tallennetaan
-            disconnect(document, nullptr, textBox, nullptr);
-            connect(document, &KTextEditor::Document::documentSavedOrUploaded, textBox, [document, textBox] {
-                textBox->setMarkdown(notebookToMarkdown(document->url().toLocalFile()));
-            });
-        } else {
-            mainWindow->hideToolView(panel);
+        // Avataan jokainen notebook vain kerran
+        if (!document->url().fileName().endsWith(".ipynb") || document->property("notebookOpened").toBool()) {
+            return;
         }
+
+        document->setProperty("notebookOpened", true);
+
+        // Odotetaan, että Kate on saanut tiedoston avattua
+        QTimer::singleShot(0, document, [mainWindow, document] {
+            openNotebook(mainWindow, document);
+        });
     });
 
     return nullptr;
