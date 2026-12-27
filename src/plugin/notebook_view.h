@@ -18,7 +18,8 @@ public:
     explicit NotebookView(KTextEditor::Document* jsonDocument);
 
     void load();
-    void save();
+    bool save();
+    void runAll();
     bool isModified() const;
 
     // Kate kysyy tätä, kun välilehti suljetaan
@@ -33,4 +34,5 @@ private:
     QList<KTextEditor::Document*> m_editors; // yksi jokaista koodisolua kohti
     QJsonObject m_metadata;
     int m_nbformatMinor = 5;
+    bool m_running = false;
 };

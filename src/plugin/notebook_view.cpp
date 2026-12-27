@@ -11,6 +11,8 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
+#include <QProcess>
+#include <QPushButton>
 #include <QVBoxLayout>
 
 // Tekee tekstin, jonka voi maalata hiirellä
@@ -106,6 +108,10 @@ void NotebookView::load()
     auto* page = new QWidget;
     auto* layout = new QVBoxLayout(page);
 
+    auto* runButton = new QPushButton("▶ Aja kaikki");
+    connect(runButton, &QPushButton::clicked, this, &NotebookView::runAll);
+    layout->addWidget(runButton, 0, Qt::AlignLeft);
+
     m_cells.clear();
     m_editors.clear();
 
@@ -152,17 +158,17 @@ bool NotebookView::isModified() const
     return false;
 }
 
-void NotebookView::save()
+bool NotebookView::save()
 {
     // Jos editoreita ei ole, notebookissa ei ole mitään tallennettavaa
     if (m_editors.isEmpty()) {
-        return;
+        return true;
     }
 
     // Ei jyrätä JSON-välilehdessä tehtyjä muutoksia
     if (m_jsonDocument->isModified()) {
         QMessageBox::warning(this, "Kate Notebook", "Tallenna tai peru ensin JSON-välilehden muutokset.");
-        return;
+        return false;
     }
 
     // Haetaan jokaisen koodisolun teksti editorista
@@ -179,7 +185,7 @@ void NotebookView::save()
 
     if (!serializer.save(m_jsonDocument->url().toLocalFile(), m_cells, m_metadata, m_nbformatMinor)) {
         QMessageBox::warning(this, "Kate Notebook", "Tallennus ei onnistunut.");
-        return;
+        return false;
     }
 
     for (KTextEditor::Document* editor : m_editors) {
@@ -188,6 +194,47 @@ void NotebookView::save()
 
     // Näytetään uusi sisältö myös JSON-välilehdessä
     m_jsonDocument->documentReload();
+    return true;
+}
+
+void NotebookView::runAll()
+{
+    // Tallennetaan ensin, koska Jupyter lukee koodin tiedostosta
+    if (m_running || !save()) {
+        return;
+    }
+
+    m_running = true;
+    widget()->setEnabled(false); // soluja ei voi muokata ajon aikana
+
+    auto* process = new QProcess(this);
+
+    // Ajetaan, kun Jupyter on valmis
+    connect(process, &QProcess::finished, this, [this, process](int exitCode) {
+        m_running = false;
+        process->deleteLater();
+
+        if (exitCode != 0) {
+            widget()->setEnabled(true);
+            QMessageBox::warning(this, "Kate Notebook", "Ajaminen ei onnistunut:\n" + QString::fromUtf8(process->readAllStandardError()).right(500));
+            return;
+        }
+
+        m_jsonDocument->documentReload();
+        load();
+    });
+
+    // Ajetaan, jos Jupyteria ei löydy koneelta
+    connect(process, &QProcess::errorOccurred, this, [this, process](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            m_running = false;
+            process->deleteLater();
+            widget()->setEnabled(true);
+            QMessageBox::warning(this, "Kate Notebook", "Jupyteria ei löytynyt.");
+        }
+    });
+
+    process->start("jupyter", { "nbconvert", "--to", "notebook", "--execute", "--allow-errors", "--inplace", m_jsonDocument->url().toLocalFile() });
 }
 
 bool NotebookView::shouldClose()
