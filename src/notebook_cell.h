@@ -45,6 +45,7 @@ struct NotebookCell {
     CellType type = CellType::Raw;
 
     QString id;
+    QJsonObject raw;
     QJsonObject attachments;
     QString source;
 

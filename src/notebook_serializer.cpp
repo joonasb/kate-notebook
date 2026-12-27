@@ -89,7 +89,7 @@ QJsonObject NotebookSerializer::serializeOutput(const NotebookOutput& output) co
 
 QJsonObject NotebookSerializer::serializeCell(const NotebookCell& cell) const
 {
-    QJsonObject object;
+    QJsonObject object = cell.raw;
 
     object["cell_type"] = cellTypeString(cell.type);
     object["metadata"] = cell.metadata;
