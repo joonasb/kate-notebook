@@ -1,13 +1,16 @@
 #include "notebook_view.h"
 #include "notebook_parser.h"
+#include "notebook_serializer.h"
 
 #include <KTextEditor/Document>
 #include <KTextEditor/Editor>
 #include <KTextEditor/View>
+#include <QAction>
 #include <QFontDatabase>
 #include <QFontMetrics>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMessageBox>
 #include <QVBoxLayout>
 
 // Tekee tekstin, jonka voi maalata hiirellä
@@ -27,12 +30,13 @@ static QLabel* createText(const QString& text, Qt::TextFormat format)
 }
 
 // Tekee Katen oman editorin, jossa koodi näkyy väreissä
-static QWidget* createCodeEditor(const QString& code, QWidget* parent)
+QWidget* NotebookView::createCodeEditor(const QString& code, QWidget* parent)
 {
     KTextEditor::Document* document = KTextEditor::Editor::instance()->createDocument(parent);
     document->setText(code);
     document->setHighlightingMode("Python");
-    document->setReadWrite(false);
+    document->setModified(false);
+    m_editors.append(document);
 
     KTextEditor::View* view = document->createView(parent);
     view->setStatusBarEnabled(false);
@@ -43,14 +47,24 @@ static QWidget* createCodeEditor(const QString& code, QWidget* parent)
     view->setConfigValue("scrollbar-minimap", false);
 
     // Editorin korkeus rivien määrän mukaan
-    const int lineHeight = QFontMetrics(view->configValue("font").value<QFont>()).height();
-    view->setFixedHeight(document->lines() * lineHeight + 30);
+    const auto updateHeight = [document, view] {
+        const int lineHeight = QFontMetrics(view->configValue("font").value<QFont>()).height();
+        view->setFixedHeight(document->lines() * lineHeight + 30);
+    };
+    updateHeight();
+    connect(document, &KTextEditor::Document::textChanged, view, updateHeight);
+
+    // Ctrl+S tallentaa koko notebookin eikä pelkkää solua
+    if (QAction* saveAction = view->action("file_save")) {
+        disconnect(saveAction, &QAction::triggered, nullptr, nullptr);
+        connect(saveAction, &QAction::triggered, this, &NotebookView::save);
+    }
 
     return view;
 }
 
 // Tekee koodisolun: vasemmalle numero, oikealle koodi
-static QWidget* createCodeCell(const NotebookCell& cell)
+QWidget* NotebookView::createCodeCell(const NotebookCell& cell)
 {
     auto* row = new QWidget;
     auto* rowLayout = new QHBoxLayout(row);
@@ -80,24 +94,32 @@ static QString outputText(const NotebookOutput& output)
     return output.data.value("text/plain").toVariant().toStringList().join("");
 }
 
-NotebookView::NotebookView(QWidget* parent)
-: QScrollArea(parent)
+NotebookView::NotebookView(KTextEditor::Document* jsonDocument)
+    : m_jsonDocument(jsonDocument)
 {
     setWidgetResizable(true);
+    load();
 }
 
-void NotebookView::load(const QString& path)
+void NotebookView::load()
 {
     auto* page = new QWidget;
     auto* layout = new QVBoxLayout(page);
 
+    m_cells.clear();
+    m_editors.clear();
+
     NotebookParser parser;
 
-    if (!parser.load(path)) {
+    if (parser.load(m_jsonDocument->url().toLocalFile())) {
+        m_cells = parser.cells();
+        m_metadata = parser.metadata();
+        m_nbformatMinor = parser.nbformatMinor();
+    } else {
         layout->addWidget(createText("Notebookin lukeminen ei onnistunut.", Qt::PlainText));
     }
 
-    for (const NotebookCell& cell : parser.cells()) {
+    for (const NotebookCell& cell : m_cells) {
         if (cell.type == CellType::Code) {
             layout->addWidget(createCodeCell(cell));
         } else {
@@ -117,4 +139,63 @@ void NotebookView::load(const QString& path)
 
     layout->addStretch(1);
     setWidget(page);
+}
+
+bool NotebookView::isModified() const
+{
+    for (const KTextEditor::Document* editor : m_editors) {
+        if (editor->isModified()) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void NotebookView::save()
+{
+    // Jos editoreita ei ole, notebookissa ei ole mitään tallennettavaa
+    if (m_editors.isEmpty()) {
+        return;
+    }
+
+    // Ei jyrätä JSON-välilehdessä tehtyjä muutoksia
+    if (m_jsonDocument->isModified()) {
+        QMessageBox::warning(this, "Kate Notebook", "Tallenna tai peru ensin JSON-välilehden muutokset.");
+        return;
+    }
+
+    // Haetaan jokaisen koodisolun teksti editorista
+    int editorNumber = 0;
+
+    for (NotebookCell& cell : m_cells) {
+        if (cell.type == CellType::Code) {
+            cell.source = m_editors.at(editorNumber)->text();
+            editorNumber++;
+        }
+    }
+
+    NotebookSerializer serializer;
+
+    if (!serializer.save(m_jsonDocument->url().toLocalFile(), m_cells, m_metadata, m_nbformatMinor)) {
+        QMessageBox::warning(this, "Kate Notebook", "Tallennus ei onnistunut.");
+        return;
+    }
+
+    for (KTextEditor::Document* editor : m_editors) {
+        editor->setModified(false);
+    }
+
+    // Näytetään uusi sisältö myös JSON-välilehdessä
+    m_jsonDocument->documentReload();
+}
+
+bool NotebookView::shouldClose()
+{
+    if (!isModified()) {
+        return true;
+    }
+
+    const auto answer = QMessageBox::question(this, "Kate Notebook", "Notebookissa on tallentamattomia muutoksia. Suljetaanko silti?");
+    return answer == QMessageBox::Yes;
 }

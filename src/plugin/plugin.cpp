@@ -17,14 +17,16 @@ KateNotebookPlugin::KateNotebookPlugin(QObject* parent)
 // Avaa notebookin omaan välilehteensä
 static void openNotebook(KTextEditor::MainWindow* mainWindow, KTextEditor::Document* document)
 {
-    auto* notebookView = new NotebookView;
+    auto* notebookView = new NotebookView(document);
     notebookView->setWindowTitle("Notebook: " + document->url().fileName());
-    notebookView->load(document->url().toLocalFile());
     mainWindow->addWidget(notebookView);
 
     // Päivitetään välilehti, kun tiedosto tallennetaan
-    QObject::connect(document, &KTextEditor::Document::documentSavedOrUploaded, notebookView, [document, notebookView] {
-        notebookView->load(document->url().toLocalFile());
+    QObject::connect(document, &KTextEditor::Document::documentSavedOrUploaded, notebookView, [notebookView] {
+        // Ei hukata soluihin kirjoitettuja muutoksia
+        if (!notebookView->isModified()) {
+            notebookView->load();
+        }
     });
 }
 
