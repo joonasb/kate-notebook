@@ -5,6 +5,27 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
+#include <QRegularExpression>
+
+// Muotoilee JSONin samalla tavalla kuin Jupyter
+static QByteArray toJupyterFormat(const QByteArray& json)
+{
+    QByteArrayList lines = json.split('\n');
+
+    // Qt sisentää neljällä välilyönnillä, Jupyter yhdellä
+    for (QByteArray& line : lines) {
+        const qsizetype spaces = line.size() - line.trimmed().size();
+        line = QByteArray(spaces / 4, ' ') + line.mid(spaces);
+    }
+
+    QString text = QString::fromUtf8(lines.join('\n'));
+
+    // Qt jakaa tyhjän listan ja objektin kahdelle riville, Jupyter ei
+    text.replace(QRegularExpression("\\[\\n *\\]"), "[]");
+    text.replace(QRegularExpression("\\{\\n *\\}"), "{}");
+
+    return text.toUtf8();
+}
 
 static QJsonValue serializeSource(const QString& source)
 {
@@ -20,7 +41,10 @@ static QJsonValue serializeSource(const QString& source)
             line += '\n';
         }
 
-        lines.append(line);
+        // Jupyter ei tallenna tyhjää viimeistä riviä
+        if (!line.isEmpty()) {
+            lines.append(line);
+        }
     }
 
     return lines;
@@ -138,7 +162,7 @@ bool NotebookSerializer::save(const QString& filePath, const QList<NotebookCell>
         return false;
     }
 
-    file.write(document.toJson(QJsonDocument::Indented));
+    file.write(toJupyterFormat(document.toJson(QJsonDocument::Indented)));
 
     return file.commit();
 }
