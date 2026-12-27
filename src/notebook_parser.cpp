@@ -94,6 +94,7 @@ bool NotebookParser::load(const QString& filePath)
             QJsonObject outputObject = outputValue.toObject();
 
             NotebookOutput output;
+            output.raw = outputObject;
 
             QString outputType = outputObject.value("output_type").toString();
 

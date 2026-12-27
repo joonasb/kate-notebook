@@ -42,7 +42,7 @@ static QString cellTypeString(CellType type)
 
 QJsonObject NotebookSerializer::serializeOutput(const NotebookOutput& output) const
 {
-    QJsonObject object;
+    QJsonObject object = output.raw;
 
     switch (output.type) {
     case OutputType::Stream:

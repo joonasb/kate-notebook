@@ -112,3 +112,46 @@ TEST_CASE("Serializer preserves cell id")
     const QJsonObject image = cell.value("attachments").toObject().value("kuva.png").toObject();
     CHECK(image.value("image/png").toString() == "testi123");
 }
+
+TEST_CASE("Serializer preserves unknown fields")
+{
+    QTemporaryDir tempDir;
+    REQUIRE(tempDir.isValid());
+
+    const QString inputPath = tempDir.filePath("input.ipynb");
+    const QString outputPath = tempDir.filePath("output.ipynb");
+
+    // Notebook, jonka solussa ja tulosteessa on ohjelmalle tuntematon kenttä
+    QFile input(inputPath);
+    REQUIRE(input.open(QIODevice::WriteOnly));
+    input.write(R"({
+        "cells": [
+            {
+                "cell_type": "code", "execution_count": 1, "metadata": {}, "source": "1 + 1",
+                "cell_extra": "solu",
+                "outputs": [
+                    { "output_type": "stream", "name": "stdout", "text": "2", "output_extra": "tuloste" }
+                ]
+            }
+        ],
+        "metadata": {},
+        "nbformat": 4,
+        "nbformat_minor": 4
+    })");
+    input.close();
+
+    NotebookParser parser;
+    REQUIRE(parser.load(inputPath));
+
+    NotebookSerializer serializer;
+    REQUIRE(serializer.save(outputPath, parser.cells(), parser.metadata(), parser.nbformatMinor()));
+
+    QFile output(outputPath);
+    REQUIRE(output.open(QIODevice::ReadOnly));
+    const QJsonObject root = QJsonDocument::fromJson(output.readAll()).object();
+    const QJsonObject cell = root.value("cells").toArray().at(0).toObject();
+    const QJsonObject cellOutput = cell.value("outputs").toArray().at(0).toObject();
+
+    CHECK(cell.value("cell_extra").toString() == "solu");
+    CHECK(cellOutput.value("output_extra").toString() == "tuloste");
+}
