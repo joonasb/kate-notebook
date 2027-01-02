@@ -66,9 +66,15 @@ QWidget* NotebookView::createCodeEditor(const QString& code, QWidget* parent)
     return view;
 }
 
+static QString outputText(const NotebookOutput& output);
+
 // Tekee koodisolun: vasemmalle numero, oikealle koodi
 QWidget* NotebookView::createCodeCell(const NotebookCell& cell)
 {
+    auto* box = new QWidget;
+    auto* boxLayout = new QVBoxLayout(box);
+    boxLayout->setContentsMargins(0, 0, 0, 0);
+
     auto* row = new QWidget;
     auto* rowLayout = new QHBoxLayout(row);
 
@@ -79,8 +85,30 @@ QWidget* NotebookView::createCodeCell(const NotebookCell& cell)
     rowLayout->addWidget(numberLabel);
 
     rowLayout->addWidget(createCodeEditor(cell.source, row), 1);
+    auto* deleteButton = new QPushButton("✕");
+    deleteButton->setFixedWidth(30);
+    rowLayout->addWidget(deleteButton, 0, Qt::AlignTop);
 
-    return row;
+    KTextEditor::Document* editor = m_editors.last();
+
+    connect(deleteButton, &QPushButton::clicked, this, [this, box, editor] {
+        deleteCell(editor);
+        box->hide();
+    });
+
+    boxLayout->addWidget(row);
+
+    for (const NotebookOutput& output : cell.outputs) {
+        const QString text = outputText(output);
+
+        if (!text.isEmpty()) {
+            auto* label = createText(text, Qt::PlainText);
+            label->setContentsMargins(70, 0, 0, 0);
+            boxLayout->addWidget(label);
+        }
+    }
+
+    return box;
 }
 
 // Palauttaa tulosteen tekstinä
@@ -146,19 +174,30 @@ void NotebookView::load()
             layout->addWidget(createText(cell.source, Qt::MarkdownText));
         }
 
-        for (const NotebookOutput& output : cell.outputs) {
-            const QString text = outputText(output);
-
-            if (!text.isEmpty()) {
-                auto* label = createText(text, Qt::PlainText);
-                label->setContentsMargins(70, 0, 0, 0);
-                layout->addWidget(label);
-            }
-        }
     }
 
     layout->addStretch(1);
     setWidget(page);
+}
+
+// Poistaa koodisolun listoista
+void NotebookView::deleteCell(KTextEditor::Document* editor)
+{
+    int editorNumber = m_editors.indexOf(editor);
+    m_editors.removeAt(editorNumber);
+
+    for (int i = 0; i < m_cells.size(); ++i) {
+        if (m_cells.at(i).type != CellType::Code) {
+            continue;
+        }
+
+        if (editorNumber == 0) {
+            m_cells.removeAt(i);
+            return;
+        }
+
+        editorNumber--;
+    }
 }
 
 bool NotebookView::isModified() const

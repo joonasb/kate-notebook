@@ -28,6 +28,7 @@ public:
 private:
     QWidget* createCodeEditor(const QString& code, QWidget* parent);
     QWidget* createCodeCell(const NotebookCell& cell);
+    void deleteCell(KTextEditor::Document* editor);
 
     KTextEditor::Document* m_jsonDocument;
     QList<NotebookCell> m_cells;
