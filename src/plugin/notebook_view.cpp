@@ -13,6 +13,7 @@
 #include <QMessageBox>
 #include <QProcess>
 #include <QPushButton>
+#include <QUuid>
 #include <QVBoxLayout>
 
 // Tekee tekstin, jonka voi maalata hiirellä
@@ -111,6 +112,19 @@ void NotebookView::load()
     auto* runButton = new QPushButton("▶ Aja kaikki");
     connect(runButton, &QPushButton::clicked, this, &NotebookView::runAll);
     layout->addWidget(runButton, 0, Qt::AlignLeft);
+
+    auto* addButton = new QPushButton("+ Koodi");
+    layout->addWidget(addButton, 0, Qt::AlignLeft);
+
+    connect(addButton, &QPushButton::clicked, this, [this, layout] {
+        NotebookCell cell;
+        cell.type = CellType::Code;
+        if (m_nbformatMinor >= 5) {
+            cell.id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        }
+        m_cells.append(cell);
+        layout->insertWidget(layout->count() - 1, createCodeCell(cell));
+    });
 
     m_cells.clear();
     m_editors.clear();
